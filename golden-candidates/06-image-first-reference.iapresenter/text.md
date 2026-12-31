@@ -1,92 +1,112 @@
-# The Cost of a Slow Answer
-## What waiting does to a customer relationship
+# The cost of a slow answer
+## A one-week test for customer support
 
-This is the reference deck for **visual** style in this corpus. Every other candidate here is text-only, which is exactly what makes them read like documents. Watch what changes when images carry the turns and the type is allowed to be big.
+/assets/cover.png
+background: true
+alt: A deep blue gradient
 
-I open quietly. The room already knows response times are bad; my job is to make them feel what that costs.
-
----
-
-![A dark room before anyone answers](/assets/cover.png)
-
-No text on this slide at all. I let it sit for two seconds and say the opening line out loud: "Right now, someone is waiting on us." Silence plus one image is a move iA Presenter does better than almost anything else — and it costs one line of Markdown.
+Imagine you sent us a message at nine this morning. It’s almost lunchtime. You open your inbox again.
 
 ---
 
-## We measure the wrong clock
+/assets/cover.png
+background: true
+alt: The same deep blue as the opening slide
 
-We report average response time. The customer experiences something else entirely: the gap between asking and knowing.
+# “Did you get my message?”
 
-	Average response time: what we watch.
-
-	Time-to-certainty: what they feel.
-
-Those two numbers drift apart, and the second one is the one that ends relationships.
+Give the room two seconds to sit with the question. A customer who has to ask it has already done extra work.
 
 ---
 
-### Nobody churns over four hours.
+## Two clocks start when you hit Send
 
-#### They churn over not knowing if anyone read it.
+	**Receipt**
+	When do I know you got it?
 
-A heading stack, no body text. Two lines carry the whole slide because the theme scales them. This is the cheapest strong slide in iA Presenter, and I use it at exactly the moments the argument turns.
+	**Resolution**
+	When will it be fixed?
 
----
-
-![The moment attention breaks](/assets/turn.png)
-
-The turn of the talk. Image, no words. I say: "So we stopped optimising the average — and started killing the silence."
+Our dashboard tracks how long a fix takes. Today I want us to look at the first clock. We can change it this week.
 
 ---
 
-## What silence actually costs us
+### Four hours can feel reasonable.
+#### Four hours of silence can feel endless.
 
-Now the exact numbers, because this is the one slide where the grid *is* the message. Flush-left, never TAB-indented, or it renders as raw code.
-
-| Signal | Today | After the change |
-|--------|-------|------------------|
-| First human reply | 4h 10m | 6m (automated ack) |
-| Reopened tickets | 31% | 18% |
-| "Did you get this?" follow-ups | 1 in 4 | 1 in 20 |
-
-The middle row is the one I linger on: fewer reopens means we answered the real question the first time.
+Think of a delivery with a tracking number. Knowing where the parcel is changes what you do while you wait.
 
 ---
 
-## Three moves, in order
+/assets/turn.png
+background: true
+alt: A slate blue gradient
 
-Order matters here, so it is a sequence, not a bullet list.
+# “We have your request.”
+#### “You’ll hear from us by 3 pm.”
 
-	1. Acknowledge in minutes, automatically
-	2. Tell them what happens next, and when
-	3. Only then work on speed
-
-Most teams start at three. Starting at one is cheaper and moves the number that matters.
-
----
-
-## Their words, not our metrics
-
-I read this aloud slowly. A customer sentence lands harder than any dashboard I could show.
-
-	> "I didn't need it fixed that day. I needed to know it wasn't lost."
+That second sentence is a promise. Only offer a time the team can keep, and send an update even if the answer is still pending.
 
 ---
 
-![What it costs to keep them waiting](/assets/cost.png)
+## One week, three measures
+| Measure | Today | Pilot target |
+|---------|------:|-------------:|
+| Time to confirm receipt | 4 h 10 min | 6 min |
+| Tickets reopened | 31% | 18% |
+| “Did you get it?” follow-ups | 1 in 4 | 1 in 20 |
 
-A last mood shift before the ask. I stop talking for a beat here.
-
----
-
-# Kill the silence first.
-
-#### Speed can come second.
-
-The close is a landing, not a thank-you. One instruction, one qualifier, and the decision I actually want: approve the auto-acknowledgement this week and let speed follow.
+These figures illustrate a pilot. Replace them with your own baseline and targets before presenting. Measure time to the first confirmation in both columns, whether sent by a person or by software. Keep tracking resolution time separately.
 
 ---
 
-![Room for questions](/assets/close.png)
+## How the pilot works
 
-Optional hold slide for questions — after the landing, never instead of it.
+	**1. Confirm**
+	Send a receipt.
+
+	**2. Commit**
+	Set an update time.
+
+	**3. Follow up**
+	Name an owner.
+
+Send the receipt automatically. If a deadline slips, the person handling the ticket sends a new time before the old one passes.
+
+---
+
+## What should a customer know?
+
+	> “I knew you had my message. I knew when to check back.”
+
+This is the experience we want. Ask customers what they expected after they sent their request and whether the first reply helped.
+
+---
+
+/assets/cost.png
+background: true
+opacity: 55%
+alt: A warm orange gradient
+
+# 1 in 20
+#### Our target for “Did you get it?” follow-ups
+
+Going from one in four to one in twenty would mean twenty fewer requests for confirmation per hundred tickets.
+
+---
+
+# Approve a one-week pilot.
+#### One queue. One owner. A review next Friday.
+
+Let’s choose the queue and name the person who will review the results. At the end of the week, we’ll decide whether to expand the test.
+
+---
+
+/assets/close.png
+background: true
+opacity: 55%
+alt: A teal gradient
+
+## Which queue should go first?
+
+Leave this question on screen while the team chooses. Capture the owner and the review date before everyone leaves.

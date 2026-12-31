@@ -27,8 +27,8 @@ It is still readable by humans, but the repo is not positioned as a normal end-u
 
 ### `tools/`
 
-- `ialint.py` — deterministic linter for `.iapresenter` packages; catches TAB-indented
-  tables/code fences and image paths that are not root-relative, not bundled, or remote.
+- `ialint.py` checks directory and ZIP packages for TAB-indented tables or
+  code fences, missing files, mixed image syntax and network-dependent media.
   Run it before delivering any deck.
 - `genbg.py` — generates abstract gradient backgrounds into a package's `assets/` folder,
   dependency-free, so an LLM can produce an image-backed deck with no external assets.

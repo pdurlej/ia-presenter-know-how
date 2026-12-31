@@ -20,19 +20,20 @@ from the next by a **blank line**. The engine arranges the cells.
 ```markdown
 ## Heading in cell 1
 
-![Photo in cell 2](/assets/photo.png)
+/assets/photo.png
+alt: The team at the handoff board
 ```
 
 ```markdown
 ## Four cells become a grid
 
-![](/assets/a.png)
+/assets/a.png
 
-![](/assets/b.png)
+/assets/b.png
 
-![](/assets/c.png)
+/assets/c.png
 
-![](/assets/d.png)
+/assets/d.png
 ```
 
 ## What each content shape tends to produce
@@ -48,8 +49,9 @@ from the next by a **blank line**. The engine arranges the cells.
 
 ## Rules that make the engine behave
 
-- **Separate elements with a blank line** so each gets its own cell.
-  Heading immediately followed by body with no blank line = one cramped cell.
+- Use a blank line to start a new cell. Keep a heading immediately above a
+  table to give the table the full width. A blank line between them can put
+  the table in a narrow second column. Compare slide 6 in candidate 06.
 - **Tables, code, headings, images are flush-left** (auto-visible). Only
   paragraphs, lists, and quotes take a TAB. See `syntax/00-complete-reference.md`.
 - **Don't over-stuff a slide.** If you need five cells of text, it's two slides.

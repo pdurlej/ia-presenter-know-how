@@ -18,6 +18,25 @@ Primary use cases:
 
 This is not an official iA Presenter repository. iA Presenter is a commercial product by Information Architects Inc.
 
+## Try a deck on macOS
+
+From the repository root, run these commands with Python 3 and iA Presenter installed.
+
+```sh
+deck=golden-candidates/06-image-first-reference.iapresenter
+python3 tools/ialint.py --strict "$deck" && open -a "iA Presenter" "$deck"
+```
+
+The [11-slide example](golden-candidates/06-image-first-reference.iapresenter/text.md)
+opens on a blue background. Slide 6 has a full-width table and the last slide asks
+which queue should go first. Use **File → Export → PDF** with one slide per page
+to check the audience view. The pilot figures are illustrative.
+
+To start a new deck, copy [the minimal package](examples/04-packaged-deck.iapresenter)
+and edit `text.md`. Keep `info.json` and the `assets/` directory, even for text-only slides.
+See the [package guide](docs/04-project/02-iapresenter-package-and-skill.md) and
+[linter rules](tools/README.md).
+
 ---
 
 ## What Is Included
@@ -26,7 +45,7 @@ This is not an official iA Presenter repository. iA Presenter is a commercial pr
 - `examples/01-basic.md`: minimal working example
 - `examples/02-complex.md`: larger example covering more patterns
 - `examples/03-anti-patterns.md`: common mistakes and corresponding fixes
-- `examples/04-packaged-deck.iapresenter/`: a full `.iapresenter` package example showing the complete output contract (`text.md` + `info.json`)
+- `examples/04-packaged-deck.iapresenter/`: a minimal package with `text.md`, `info.json` and `assets/`
 - `skills/ia-presenter-deck/`: canonical repo-first skill for generating and improving `.iapresenter` decks
 - `golden-candidates/`: first-pass decks for iterative feedback and future Golden Deck development
 - `docs/01-course/`: six tutorial-style documents based on official how-to material
@@ -51,7 +70,7 @@ Video coverage in `docs/03-videos/` is intentionally uneven:
 - The video directory contains transcripts where available and notes where a transcript was not captured or appears duplicated.
 - This cleanup does not introduce a community contribution workflow. Any future community layer should be added explicitly, not implied by README copy.
 - The repository copy of `skills/ia-presenter-deck/` is canonical; a copy under `~/.codex/skills/` is only a deployment location.
-- In this repo, a real `.iapresenter` deck is a package directory containing at least `text.md` and `info.json`, not a single plain-text file renamed to `.iapresenter`.
+- This repo stores editable `.iapresenter` directories. If you download the repository as a ZIP, unpack it first. Opening a compressed deck directly can change its appearance on macOS.
 
 ---
 
@@ -76,10 +95,10 @@ Core rules:
 - `##` is the default content-slide title convention in this corpus.
 - Mid-deck, a standalone `#` heading is a large section/landing heading — use it sparingly for resets, turns, and closers.
 - All headings (`#` through `####`) are automatically visible to the audience; they do not need a TAB.
-- Text without a TAB is speaker notes.
+- Ordinary prose without a TAB is speaker notes.
 - Text with a TAB is audience-visible slide *body* content (paragraphs, lists, quotes).
 - Tables, fenced code blocks, headings, and images appear on the slide automatically — keep them flush-left, never TAB-indented (a TAB makes a table or code fence render as raw code).
-- Images must be root-relative *and* bundled: `![Alt](/assets/photo.png)` with the file at `<package>/assets/photo.png`. No leading slash renders as literal text; a remote `http(s)` URL renders nothing.
+- For offline images, put `/assets/photo.png` on its own flush-left line and bundle `<package>/assets/photo.png`. Keep the path out of a Markdown image wrapper. [Image options and captions](syntax/00-complete-reference.md#images) go on the following lines.
 - Side-by-side layouts depend on cell breaks; see the syntax reference and worked examples for the exact patterns used here.
 
 ---
@@ -94,32 +113,27 @@ For most generation tasks, load context in this order:
 5. a project doc from `docs/04-project/` if the task involves repo conventions or package output
 6. a video-derived note only when you need source overlap or phrasing clues
 
-Minimal retrieval recipe:
+Run this retrieval example from the repository root. It uses only Python's standard library.
 
 ```python
+from pathlib import Path
+
+
 def build_presenter_context(topic, level="default"):
-    syntax_rules = read_file("syntax/00-complete-reference.md")
+    example = ("examples/01-basic.md" if level == "simple" else
+               "golden-candidates/06-image-first-reference.iapresenter/text.md")
+    sources = [
+        "syntax/00-complete-reference.md",
+        example,
+        "docs/04-project/02-iapresenter-package-and-skill.md",
+        "docs/02-tips/07-good-image-tells-good-story.md",
+    ]
+    sections = [f"## {name}\n\n{Path(name).read_text(encoding='utf-8')}" for name in sources]
+    return "\n\n".join([*sections, f"## User topic\n\n{topic}"])
 
-    if level == "simple":
-        examples = [read_file("examples/01-basic.md")]
-    else:
-        examples = [read_file("examples/02-complex.md")]
 
-    supporting_docs = read_files_from_dir("docs/02-tips/", limit=3)
-
-    return f"""
-    SYNTAX RULES:
-    {syntax_rules}
-
-    EXAMPLES:
-    {''.join(examples)}
-
-    SUPPORTING DOCUMENTS:
-    {''.join(supporting_docs)}
-
-    USER TOPIC:
-    {topic}
-    """
+context = build_presenter_context("A one-week pilot for a support team")
+print(context)
 ```
 
 Prompt starter:
@@ -131,9 +145,10 @@ Rules:
 1. Use # and ## for the cover slide.
 2. Use --- for slide breaks.
 3. Use ## for content slide titles in this corpus.
-4. Use TAB characters for audience-visible slide content.
-5. Use speaker notes for transitions, nuance, and caveats.
-6. Make the visible slide surface carry real meaning instead of hiding the whole argument in notes.
+4. TAB-indent only audience prose, lists and quotes. Keep headings, tables, code fences and media flush-left.
+5. Use plain prose for speaker notes. The audience should see the main point.
+6. Put bundled media paths like /assets/cover.png on their own lines. Use actual filenames from this deck.
+7. When asked for a package, include text.md, info.json and an assets/ directory even if it is empty.
 
 Task:
 [USER TOPIC]
@@ -160,12 +175,13 @@ Design intent:
 
 Install note:
 - the copy in this repository is the source of truth
-- copy or install it into `~/.codex/skills/` only when you want it available as a live Codex skill
+- when using a copy under `~/.codex/skills/`, keep this repository available and run tools from its root. The [skill folder alone](skills/README.md) omits the examples, syntax guide and tools.
 
 Deck packaging note:
 - candidate decks in `golden-candidates/` are stored as `.iapresenter` package directories
 - the Markdown body lives in `text.md`
 - iA Presenter metadata lives in `info.json`
+- local media lives in `assets/`. Keep `assets/.gitkeep` when a version-controlled deck has no media.
 
 ---
 
@@ -195,6 +211,7 @@ ia-presenter-know-how/
 │   ├── 02-complex.md
 │   ├── 03-anti-patterns.md
 │   └── 04-packaged-deck.iapresenter/
+│       ├── assets/
 │       ├── text.md
 │       └── info.json
 ├── golden-candidates/
@@ -215,7 +232,12 @@ ia-presenter-know-how/
 │   └── 00-complete-reference.md
 ├── tests/
 │   └── test_ialint.py
+├── themes/
+│   ├── README.md
+│   ├── Broadsheet/
+│   └── probes/
 └── tools/
+    ├── README.md
     ├── ialint.py
     └── genbg.py
 ```
@@ -251,7 +273,7 @@ For human readers:
 - `examples/` now includes a packaged `.iapresenter` example so the full output contract is demonstrated, not just described
 - `docs/03-videos/` is documented as transcripts and notes, not five full transcripts
 - `assets/` ships one placeholder; per-deck images are generated with `tools/genbg.py` and bundled in the package
-- render-correctness is enforced by `tools/ialint.py`, wired into CI (`.github/workflows/lint-decks.yml`)
+- CI runs `tools/ialint.py` for packaging, syntax and offline media checks. Preview layout and contrast in Presenter.
 - the theme is set from the package (`info.json` → `net.ia.presenter.template`), verified to work
 - Golden Deck work now has a dedicated candidate loop in `golden-candidates/`
 

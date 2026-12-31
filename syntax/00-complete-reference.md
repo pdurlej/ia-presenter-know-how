@@ -57,7 +57,7 @@ A standalone `#` heading is not reserved for the cover. On the first slide it is
 The most important concept in iA Presenter:
 
 **Speech (Speaker Notes):**
-- Text without TAB prefix
+- Ordinary prose without a TAB prefix
 - Only visible to presenter (not audience)
 - This is what you actually say during presentation
 
@@ -142,8 +142,8 @@ You never name a layout — the engine picks one from the cell count and content
 - two cells → side-by-side on wide screens (may stack on a phone in portrait)
 - four or more cells → a grid (verified 2×2 with four images)
 
-Keep a blank line between elements you want in separate cells. A heading immediately
-followed by an image with no blank line is one cramped cell, not two.
+Keep a blank line between elements you want in separate cells. Keep related
+elements together when they should share the width, such as a heading and a table.
 
 ### Stacked Layout (Default)
 
@@ -189,76 +189,84 @@ Create side-by-side layout by separating audience-visible content blocks with a 
 
 ### Basic Image Syntax
 
-Reference an image **flush-left** (images are auto-visible — no TAB) with a
-**root-relative path that starts with `/`**, and bundle the file in the package:
+For a self-contained deck, put the file in the package’s `assets/` directory.
+Write a **content block** at the left margin, without a TAB. This single line
+displays the image when the file is at `<package>/assets/photo.png`.
 
 ```markdown
-## Image Slide
-
-![Alt text](/assets/image.jpg)
+/assets/photo.png
 ```
 
-> **Two rules, both verified live — get either wrong and nothing shows:**
-> 1. **Leading slash, always.** `/assets/photo.png` renders. `photo.png` or
->    `assets/photo.png` (no slash) render as **literal text**.
-> 2. **Bundle the file.** The path is relative to the package root, so
->    `/assets/photo.png` means `<package>/assets/photo.png`. iA Presenter does
->    **not** fetch remote `http(s)` image URLs — a web URL renders nothing.
+Keep these two syntaxes separate.
 
-An image alone in its own cell fills the slide; alt text becomes a caption.
+- **Presenter content block.** Use `/assets/team photo.png` on its own line.
+  Spaces are literal. Use `/Theme/photo.png` for a file supplied by the selected theme.
+- **Standard Markdown image.** The [Markdown guide](https://ia.net/presenter/support/basics/markdown)
+  describes relative destinations such as `![Team](team%20photo.png)`. For
+  generated packages, use the content block above so every asset can be
+  checked locally and used offline.
+
+Putting a Presenter path inside a Markdown image can leave the slide blank.
+In Presenter 2.1.7 on macOS, switching the four image references in candidate
+06 to content blocks restored the images in a slide-only PDF.
 
 ### Image Attributes
 
-Richer attributes — `size: cover|contain`, `background: true`, `opacity`,
-`filter: grayscale|lighten|darken|sepia|blur`, `position` — are part of iA
-Presenter's **content-block** handling and are set in the app's image inspector.
-They are not reliably expressible from plain Markdown text, so do **not** depend
-on a trailing `size:` line rendering. For full-bleed mood, put a single image in
-its own cell (it fills the slide) and adjust framing in-app if needed.
+Put metadata immediately below the path. Separate the block from the text
+you want to place over the background with a blank line.
 
-In this repository, image paths under `/assets/` in the prose examples are
-illustrative; bundle real files at those paths before the deck will render them.
+```markdown
+/assets/cover.png
+background: true
+alt: A deep blue gradient
+
+# The cost of a slow answer
+```
+
+For diagrams, `size: contain` keeps the whole image in view. For photos,
+`size: cover` fills the available area and can crop the edges. Adjust
+framing with `x:` and `y:`. Inspect contrast and cropping after export.
+See the [Presenter image guide](https://ia.net/presenter/support/visuals/images)
+for filters, opacity and alignment.
 
 ### Multiple Images
 
 ```markdown
-## Multiple Images
+## The queue before and after the pilot
 
-![Image 1](/assets/image1.jpg)
+/assets/before.jpg
+alt: A queue with nine unassigned tickets
 
-![Image 2](/assets/image2.jpg)
+/assets/after.jpg
+alt: A queue with one unassigned ticket
 ```
 
-Each image in its own cell (blank line between). Four or more image cells become
-a grid — see `skills/ia-presenter-deck/references/LAYOUT-ENGINE.md`.
+A blank line starts a new cell. Four image cells can form a grid. See
+[Layout Engine](../skills/ia-presenter-deck/references/LAYOUT-ENGINE.md).
 
 ### Captions and Content Blocks
 
-iA Presenter also supports content blocks — a path on its own line, optionally followed by a caption in straight quotes:
+`alt:` provides an accessible description. For a visible caption, put a
+fourth-level heading in the same cell as a foreground image. Keep the
+caption adjacent to the block.
 
 ```markdown
-## Visual Concept
-
-/assets/diagram.jpg "How the pieces fit together"
+/assets/diagram.jpg
+size: contain
+alt: Arrows connect intake, review and delivery
+#### How a request reaches the support team
 ```
-
-Content blocks accept metadata such as `Title`, `Alt`, and `Width`. Reach for this form when you want a caption or finer control than plain `![alt](path)` gives.
 
 ### Videos and YouTube
 
-Use an empty-text Markdown link whose destination is the media file or video URL:
+Put local video in the package and give the content block its own slide.
 
 ```markdown
-## Video Example
-
-	[](https://www.youtube.com/watch?v=VIDEO_ID)
-
-	[](/assets/demo.mov)
+/assets/demo.mov
 ```
 
-Note the empty `[]` link text — the URL goes in the parentheses, exactly like an image without the leading `!`.
-
-In the app, the most reliable way to add a YouTube video is the **Add YouTube Video** button in the Media Manager. For best results, give a video its own otherwise-empty slide so it plays at full size.
+For a YouTube link, use **Add YouTube Video** in the Media Manager and check
+playback with a network connection. See the [video guide](https://ia.net/presenter/support/visuals/videos).
 
 ---
 
@@ -285,14 +293,16 @@ Write the table flush-left, with **no TAB** in front of any row:
 
 ```markdown
 ## Table Example
-
 | Name | Age | City |
 |------|-----|------|
 | John | 25  | NYC  |
 | Jane | 30  | LA   |
 ```
 
-> **Critical — do not TAB-indent tables.** A leading TAB turns the table into an *indented code block*, so it renders as raw monospace text (`| Name | Age |`) instead of a grid. Tables appear on the slide automatically, like headings and images — they are not body text. The first row and the `|---|` divider must start at the beginning of the line. (Live-verified on iA Presenter mobile.)
+Keep the heading and table together for a full-width table. Inserting a blank
+line between them creates separate cells and can put the table in a narrow
+column. The header and divider must start at the left margin. A TAB can
+make the table render as code.
 
 ---
 
@@ -352,9 +362,13 @@ Any key works as long as it begins with `#`. Keep the definition flush-left.
 
 ## Local Images and the Media Manager
 
-When you reference a local image file, iA Presenter needs permission to use it. Add local images through the **Media Manager** (drag-and-drop or copy-paste) so the app can resolve and bundle the file. A path that was never added to the Media Manager is the most common reason a local image silently fails to appear.
+When authoring in Presenter, drag local files into the editor or use the
+Media Manager. When generating a package, copy them directly to its
+`assets/` directory and reference them with content blocks. Online images
+depend on the network. The repository linter flags these for offline decks.
 
-Do not reach for a remote `http(s)` URL as a workaround — iA Presenter does not fetch them, and the image renders as nothing. The only reliable form is a bundled file referenced root-relative: `/assets/photo.png` with the file at `<package>/assets/photo.png`. Inside a `.iapresenter` package, **bundling the file is what grants access**; the Media Manager step above applies when you add a local file to a deck from inside the app.
+For a complete working example, see [candidate 06](../golden-candidates/06-image-first-reference.iapresenter/text.md).
+The filenames in the other syntax snippets are illustrative.
 
 ---
 
@@ -451,9 +465,11 @@ This quote is about practice and dedication.
 ```markdown
 ## Visual Concept
 
-![Concept](/assets/concept.jpg)
+/assets/concept.jpg
+alt: A support request moving from intake to review
+#### Who owns the next reply?
 
-This image illustrates our core concept.
+Explain the handoff while this caption stays visible.
 ```
 
 ---
@@ -493,7 +509,7 @@ This image illustrates our core concept.
 | Bold | `**text**` | As positioned |
 | Italic | `*text*` | As positioned |
 | Link | `[text](url)` | As positioned |
-| Image | `![alt](/assets/file.png)` — leading slash + file bundled | Always (never TAB it) |
+| Image | `/assets/file.png` on its own line, with the file bundled | Visible without a TAB |
 
 ---
 

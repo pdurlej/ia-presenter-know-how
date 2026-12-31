@@ -67,7 +67,7 @@ from a styled document. See `VISUAL-DESIGN.md`, `THEMES.md`, `LAYOUT-ENGINE.md`.
 - if no photos are available, run
   `python3 tools/genbg.py <deck>.iapresenter/assets --palette <name>`
   so the file lands on disk at `<package>/assets/<name>.png`, then reference it in
-  `text.md` as `![Mood](/assets/<name>.png)` — leading slash mandatory
+  `text.md` by pasting the last output line, `/assets/<name>.png`, flush-left
 - vary the silhouette: alternate image slides, big-type landings, heading
   stacks, and at most one small table
 - remember the ceiling: no shapes, cards, or charts — aim editorial, not
@@ -113,6 +113,6 @@ If needed, put `Questions` on a follow-up slide after the real landing.
 ## Final Deliverable
 
 Return:
-- the `.iapresenter` package contents, at minimum `text.md` and `info.json`
+- a `.iapresenter` directory with `text.md`, `info.json` and `assets/`. Keep the directory for text-only decks, using `assets/.gitkeep` in Git.
 - a short assumptions summary
 - a short self-review summary

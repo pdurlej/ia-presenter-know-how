@@ -145,25 +145,27 @@ No TABs here — headings are visible by default. I use `###` for the main thoug
 
 ## One image, one job
 
-![A wide, calm landscape](/assets/landscape.jpg)
+/assets/landscape.jpg
+alt: A wide, calm landscape
 
-A picture should advance the argument, not decorate it. The image is flush-left and the path starts with `/` — both are required, and the file has to be bundled in the package or nothing appears.
+Use a content block. Place landscape.jpg in the package’s assets folder and start its path at the left margin. The alt line describes the picture for accessibility.
 
 ---
 
-## An image alone owns the slide
+/assets/scene.jpg
+alt: A quiet street at dawn
 
-![A quiet street at dawn](/assets/scene.jpg)
-
-When an image is the only thing in its cell, it fills the slide. That is the strongest visual move iA Presenter gives me, and it costs one line. I say the point out loud instead of writing it on top of the picture.
+The photo is the only visible element on this slide. I can speak over it while the audience takes it in.
 
 ---
 
 ## A caption when the picture needs a name
 
-/assets/diagram.jpg "How the three parts fit together"
+/assets/diagram.jpg
+alt: Three arrows connect intake, review and delivery
+#### How the three parts fit together
 
-A bare path with a caption in straight quotes is the content-block form. Use it when the audience needs to know *what* they are looking at.
+The fourth-level heading belongs in the same cell as the image. Leave no blank line between the image block and the caption.
 
 ---
 

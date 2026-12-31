@@ -20,7 +20,8 @@
 - [ ] `docs/03-videos/` is described accurately as transcripts and notes with mixed completeness
 - [ ] `syntax/00-complete-reference.md` matches the current corpus convention of `##` as the default content-slide title
 - [ ] `examples/` remain readable and use actual TAB characters where slide-visible content is intended
-- [ ] `assets/README.md` clearly states that asset paths are illustrative and that no asset pack is bundled
+- [ ] Every directory package includes `assets/`, with a tracked `.gitkeep` for text-only decks
+- [ ] Candidate 06 opens in Presenter with readable backgrounds and a full-width table on slide 6
 
 ---
 
@@ -50,11 +51,14 @@ Run these checks before pushing:
 
 ```bash
 git status --short --branch
+git diff --check
+python3 -m unittest discover -s tests
+python3 tools/ialint.py examples/*.md examples/*.iapresenter golden-candidates/*.iapresenter themes/probes/*.iapresenter
 rg -n $'\\t' README.md syntax/00-complete-reference.md examples/*.md
 ```
 
 Expected outcome:
-- the stale-string sweep returns no matches
+- tests pass and the linter reports zero errors
 - the TAB grep still finds slide-content examples
 - `git status` only shows intentional edits
 

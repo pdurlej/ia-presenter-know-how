@@ -108,11 +108,12 @@ Only score this when candidate mode is used.
 - Is a theme set explicitly in `info.json` (`net.ia.presenter.template`), not left default?
 - Does the deck open AND close on a full-bleed image slide?
 - Is there an image at each narrative turn, or is this a document with headings?
-- Is every image root-relative (`/assets/...`) AND bundled in the package?
-- Does the deck avoid depending on `size:` / `opacity:` / `filter:` attribute lines?
-- Does at least 40% of slides carry an image?
+- Does the package contain `assets/` and every file referenced by its local content blocks?
+- Do images and captions appear in the intended cells with readable contrast?
+- Does each image serve a purpose in the talk?
 
-Any "no" on the last three: do not deliver — the deck will not render as intended.
+Check the exported slides for missing media and contrast problems. Image
+frequency is an editorial choice. Use 40% as a starting point for an image-led talk.
 
 ## Delivery Threshold
 

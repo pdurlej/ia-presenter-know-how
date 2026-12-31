@@ -1,8 +1,9 @@
 {
   "type" : "net.daringfireball.markdown",
   "net.ia.presenter" : {
-    "preset" : "Default",
-    "template" : "basel"
+    "template" : "helvetica",
+    "appearance" : "dark",
+    "text-scale-intensity" : "1.25"
   },
   "version" : 2,
   "transient" : false,

@@ -12,9 +12,34 @@ Minimum structure:
 
 ```text
 example-deck.iapresenter/
+├── assets/
 ├── info.json
 └── text.md
 ```
+
+Keep the `assets/` directory even when there are no images. In iA Presenter
+2.1.7 on macOS, the text-only example failed to open with “The folder doesn’t
+exist” when this directory was absent. Adding `assets/.gitkeep` kept the
+directory in Git and the same deck opened.
+
+Start with a working copy in a new location. Run from the repository root.
+
+```sh
+cp -R examples/04-packaged-deck.iapresenter my-talk.iapresenter
+python3 tools/ialint.py --strict my-talk.iapresenter
+open -a "iA Presenter" my-talk.iapresenter
+```
+
+### Directory or ZIP
+
+Use the directory as the editable source. The linter can also read a ZIP
+named `.iapresenter` with `text.md`, `info.json` and media at the archive root.
+It reads the text and metadata in memory, without extracting the archive.
+
+During a macOS 2.1.7 check, the same contents opened with dark styling as a
+directory and light styling as a ZIP. For transport, zip the **outer**
+`.iapresenter` directory and unpack it before opening. Recheck the theme,
+contrast and images in Presenter after any import.
 
 ### `text.md`
 
@@ -35,9 +60,9 @@ In this repository, the current candidate decks use a small, stable metadata sha
 - `type: net.daringfireball.markdown`
 - `creatorIdentifier: net.ia.presenter`
 - `version: 2`
-- a `net.ia.presenter` block with template and preset
+- a `net.ia.presenter` object with the theme identifier and any appearance settings
 
-### Assets (not optional)
+### Media content blocks
 
 Any deck with images must carry them inside the package:
 
@@ -49,7 +74,22 @@ example-deck.iapresenter/
     └── cover.png
 ```
 
-Reference them root-relative from `text.md`: `![Cover](/assets/cover.png)`. A path with no leading slash renders as literal text; a remote `http(s)` URL renders nothing. Generate backgrounds with `tools/genbg.py` when no photos are available. See `golden-candidates/06-image-first-reference.iapresenter/` for a worked package.
+Put the following block in `text.md`. The first line is a Presenter content
+block. Its metadata follows immediately.
+
+```markdown
+/assets/cover.png
+background: true
+alt: A deep blue gradient
+
+# The cost of a slow answer
+```
+
+Wrapping the path in Markdown image syntax can produce a blank slide. Use
+`tools/genbg.py` to generate local backgrounds and follow the
+[working example](../../golden-candidates/06-image-first-reference.iapresenter/text.md).
+The [image guide](https://ia.net/presenter/support/visuals/images) explains
+online images and theme resources. Bundle your media for offline delivery.
 
 ---
 
@@ -59,7 +99,8 @@ The project relies on one core iA Presenter distinction:
 
 ### Spoken text
 
-Flush-left text is presenter speech.
+Flush-left prose is presenter speech. Headings, tables, fenced code and media
+blocks are visible without indentation.
 
 Use it for:
 - transitions
@@ -148,8 +189,9 @@ They should not carry the entire presentation while the slides remain nearly emp
 Write:
 - `text.md`
 - `info.json`
+- `assets/` with all local media or an empty directory
 
-Then open the package in iA Presenter for real review.
+Lint the package, then open it in iA Presenter and inspect its slide-only PDF.
 
 ---
 
@@ -178,6 +220,7 @@ Bad:
 Good:
 - `something.iapresenter/text.md`
 - `something.iapresenter/info.json`
+- `something.iapresenter/assets/`
 
 ### Hidden deck
 
