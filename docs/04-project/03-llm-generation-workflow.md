@@ -132,11 +132,14 @@ A real output deck should be a package directory:
 
 ```text
 deck-name.iapresenter/
+├── assets/
 ├── info.json
 └── text.md
 ```
 
-Do not output a plain text file renamed to `.iapresenter`.
+Keep `assets/` even for text-only presentations. Add `assets/.gitkeep` to preserve
+an empty directory in Git. For each bundled image, put its path on a separate
+flush-left line such as `/assets/cover.png`.
 
 Primary reference:
 - `docs/04-project/02-iapresenter-package-and-skill.md`
@@ -146,8 +149,8 @@ Primary reference:
 ## Step 7b: Lint
 
 Run `python3 tools/ialint.py <deck>.iapresenter` and fix every ERROR before opening the deck.
-E001/E002 (TAB-indented table or code fence) and E003/E004/E005 (image path not root-relative,
-remote, or not bundled) are render-breaking — and they are exactly the mistakes an LLM cannot see.
+Lint the package itself so the tool checks the assets directory and each media
+reference. See the [rule list](../../tools/README.md#what-it-catches) for fixes.
 
 ---
 
@@ -157,6 +160,7 @@ Markdown review is not enough.
 
 Open the package in iA Presenter and check:
 - slide thumbnails
+- text contrast, missing images and table legibility in a slide-only PDF
 - repetition of silhouette
 - density
 - whether the visible layer earns the screen space

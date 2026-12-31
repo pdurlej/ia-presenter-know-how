@@ -1,47 +1,43 @@
 # iA Presenter Themes
 
-The theme carries most of a deck's look — typeface, color, dark/light, type
-scale. Choosing it is the cheapest big win available to an LLM, because it is
-just two fields in `info.json`.
+## Choosing a theme in `info.json`
 
-## Setting the theme from the package (verified)
-
-`info.json` selects the theme. Setting it from a bundled `.iapresenter` package
-**works** — the deck opens in the chosen theme:
+Use an identifier and appearance settings from a working directory package.
+The [image-first example](../../../golden-candidates/06-image-first-reference.iapresenter/info.json)
+uses the following settings, tested in Presenter 2.1.7 on macOS.
 
 ```json
 {
   "type": "net.daringfireball.markdown",
-  "net.ia.presenter": { "preset": "Default", "template": "basel" },
+  "net.ia.presenter": {
+    "template": "helvetica",
+    "appearance": "dark",
+    "text-scale-intensity": "1.25"
+  },
   "version": 2,
   "transient": false,
   "creatorIdentifier": "net.ia.presenter"
 }
 ```
 
-- `template` — the theme id (lowercase). Verified distinct: `basel` (dark
-  background, bold sans) and `garamond` (white background, elegant serif).
-- `preset` — a variant within the theme (e.g. `Default`); themes ship light and
-  dark presets.
-
-Built-in themes are named after cities and typefaces (Basel, Tokyo, Paris,
-Copenhagen, Helvetica, Garamond, …). To get the exact id of a theme, open the
-Design tab in iA Presenter and read its name; the `template` value is the
-lowercased name.
+- `template` selects the theme. Use the actual identifier from a saved
+  package. Check the selection in **Design** after opening it.
+- `appearance` controls light or dark styling. Some themes also offer
+  named presets. In a Helvetica directory package, `"preset": "Dark"` also
+  selected the dark appearance.
+- When the same files were opened directly as a ZIP with an `.iapresenter`
+  extension, the inspector showed Light. Unpack to a directory before
+  reviewing or presenting, and check contrast in a slide-only PDF.
 
 ## Choosing a theme for the room
 
-Match the theme to tone, not habit. Never default to the minimal white theme for
-everything — that is the single biggest reason a deck reads like a document.
+| Goal | Starting point |
+|------|----------------|
+| High contrast over dark images | Helvetica with dark appearance |
+| A serif face with a contrasting cover | Basel, Default preset (Noto Serif in macOS 2.1.7) |
+| A book-like tone | Garamond |
 
-| Tone / setting | Reach for |
-|----------------|-----------|
-| bold, high-contrast, on stage | a **dark** theme (e.g. `basel`) |
-| literary, calm, editorial | an elegant **serif** theme (e.g. `garamond`) |
-| neutral, corporate, legible | a clean **sans** theme |
-
-Pair the theme with full-bleed images (`VISUAL-DESIGN.md`) — theme + image is
-what moves a deck from "document" to "presentation."
+Use the [visual guide](VISUAL-DESIGN.md) to plan image placement and pacing.
 
 ## Custom themes — the high-ceiling lever
 

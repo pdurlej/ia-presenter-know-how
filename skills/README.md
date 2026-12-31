@@ -10,4 +10,8 @@ This repository can include canonical skills for Codex or other LLM environments
 
 The repository copy is the source of truth.
 
-If you want to use one of these skills directly in Codex, copy or install it into `~/.codex/skills/`. The installed copy is a deployment location, not the canonical authoring location.
+To use the skill in Codex, keep a checkout of this repository and open it as
+the working directory. If you also install `ia-presenter-deck/` under
+`~/.codex/skills/`, its internal `references/` travel with it. The separate
+`syntax/`, `examples/`, `golden-candidates/` and `tools/` directories stay
+in the repository. Run the linter and background generator from the repo root.

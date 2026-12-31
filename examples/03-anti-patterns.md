@@ -103,7 +103,8 @@ This is overwhelming and boring.
 
 ## Cliché Visuals
 
-![Generic business handshake](/assets/stock-handshake.jpg)
+/assets/stock-handshake.jpg
+alt: A generic business handshake
 
 This tells nothing about your actual content.
 
@@ -113,7 +114,26 @@ This tells nothing about your actual content.
 
 Use images that tell a story.
 
-![Specific, meaningful image](/assets/meaningful.jpg)
+/assets/meaningful.jpg
+alt: The handoff board showing three requests without an owner
+
+---
+
+# ❌ WRONG: A Presenter path in a Markdown image
+
+`![Team](/assets/team.png)`
+
+In Presenter 2.1.7 on macOS, this can leave the slide blank even when the PNG is present. The linter reports E006.
+
+---
+
+## The Fix
+
+/assets/team.png
+alt: The support team preparing for the pilot
+#### The team running the pilot
+
+Bundle team.png in the package’s assets folder. Put the content block at the left margin. The heading supplies the visible caption.
 
 ---
 

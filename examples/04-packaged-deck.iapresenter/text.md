@@ -1,7 +1,7 @@
 # Ship the Rough Draft
 ## Why finished is the enemy of shipped
 
-This is the output contract in practice: a real `.iapresenter` package (`text.md` + `info.json`), a deck that follows the corpus rules, and a topic anyone can map onto their own work. I open by naming the fear — that nothing is ever good enough to release.
+This text-only deck keeps its assets folder alongside text.md and info.json. I open by naming the fear that nothing is ever good enough to release.
 
 ---
 

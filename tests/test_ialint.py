@@ -6,9 +6,12 @@ gets tests of its own. Standard library only: `python3 -m unittest discover test
 """
 import importlib.util
 import os
+from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("ialint", os.path.join(_ROOT, "tools", "ialint.py"))
@@ -46,20 +49,37 @@ class TestRenderBreakingRules(unittest.TestCase):
         self.assertIn("E003", codes("![Alt](photo.png)\n"))
         self.assertIn("E003", codes("![Alt](assets/photo.png)\n"))
 
-    def test_root_relative_image_is_accepted(self):
-        self.assertNotIn("E003", codes("![Alt](/assets/photo.png)\n"))
+    def test_markdown_wrapped_content_block_fails_even_when_bundled(self):
+        found = ialint.lint_text("# Title\n\n![Alt](/assets/photo.png)\n", {"/assets/photo.png"})
+        self.assertEqual([(f.line, f.code) for f in found], [(3, "E006")])
+        self.assertIn("/assets/photo.png", found[0].msg)
+
+    def test_content_block_with_metadata_and_caption(self):
+        md = "/assets/photo.png\nalt: The team\nsize: contain\n#### Our team\n"
+        self.assertEqual(codes(md, {"/assets/photo.png"}), [])
+
+    def test_native_filenames_and_other_media(self):
+        for path in ("/assets/Próba 1 (final).PNG", "/assets/demo.mov", "/assets/plot.tiff",
+                     "/assets/diagram.pdf", "/assets/icon.apng"):
+            with self.subTest(path=path):
+                self.assertEqual(codes(path, set()), ["E005"])
+                self.assertEqual(codes(path, {path}), [])
+        self.assertEqual(codes("/Theme/photo.png", set()), [])
+        self.assertEqual(codes("Look at the file photo.png", set()), [])
 
     def test_remote_image_url_is_an_error(self):
         self.assertIn("E004", codes("![Alt](https://example.com/p.jpg)\n"))
         self.assertIn("E004", codes("![Alt](http://example.com/p.jpg)\n"))
+        self.assertEqual(codes("https://example.com/a.jpg?version=2"), ["E004"])
+        self.assertEqual(codes("https://example.com/guide"), [])
 
     def test_unbundled_image_is_an_error_when_package_contents_known(self):
-        md = "![Alt](/assets/missing.png)\n"
+        md = "/assets/missing.png\n"
         self.assertIn("E005", codes(md, bundled={"/assets/other.png"}))
         self.assertNotIn("E005", codes(md, bundled={"/assets/missing.png"}))
 
     def test_bundled_check_skipped_for_bare_markdown_files(self):
-        self.assertNotIn("E005", codes("![Alt](/assets/anything.png)\n", bundled=None))
+        self.assertEqual(codes("/assets/anything.png\n", bundled=None), [])
 
     def test_content_block_bare_path_is_checked_too(self):
         self.assertIn("E003", codes('photo.png "A caption"\n'))
@@ -96,6 +116,18 @@ class TestQualityWarnings(unittest.TestCase):
 
 
 class TestFencedContentIsIgnored(unittest.TestCase):
+    def test_examples_cannot_disable_other_slides(self):
+        md = ("````markdown\n<!-- ialint-disable -->\n```\n"
+              "![Alt](/assets/inside.png)\n\t```\n~~~\n````\n"
+              "![Alt](/assets/outside.png)\n")
+        self.assertEqual([(f.line, f.code) for f in ialint.lint_text(md)], [(8, "E006")])
+
+    def test_literal_examples_and_comments(self):
+        md = ("Write `![Alt](/assets/example.png)` here.\n"
+              "// ![Alt](/assets/example.png)\n"
+              "`<!-- ialint-disable -->`\n/assets/real.png\n")
+        self.assertEqual(codes(md, set()), ["E005"])
+
     def test_examples_inside_a_fence_do_not_trigger_rules(self):
         md = f"# Doc\n\n```markdown\n{TAB}| a | b |\n{TAB}|---|---|\n```\n"
         self.assertNotIn("E001", codes(md))
@@ -139,6 +171,16 @@ class TestPackageLinting(unittest.TestCase):
             found, _ = ialint.lint_package(d)
             self.assertIn("E010", [f.code for f in found])
 
+    def test_text_only_directory_needs_assets_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(self._pkg(tmp))
+            self.assertEqual(ialint.lint_path(folder)[0], [])
+            (folder / "assets").rmdir()
+            found, _ = ialint.lint_path(folder)
+            self.assertEqual([f.code for f in found], ["E013"])
+            (folder / "assets").touch()
+            self.assertEqual([f.code for f in ialint.lint_path(folder)[0]], ["E013"])
+
     def test_invalid_info_json_is_an_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = self._pkg(tmp, info="{not json")
@@ -153,10 +195,97 @@ class TestPackageLinting(unittest.TestCase):
 
     def test_bundled_image_resolves_against_package_root(self):
         with tempfile.TemporaryDirectory() as tmp:
-            d = self._pkg(tmp, text="# Deck\n\n![Mood](/assets/bg.png)\n")
-            open(os.path.join(d, "assets", "bg.png"), "wb").write(b"\x89PNG\r\n\x1a\n")
+            d = self._pkg(tmp, text="# Deck\n\n/assets/bg.png\n")
+            Path(d, "assets", "bg.png").write_bytes(b"\x89PNG\r\n\x1a\n")
             found, _ = ialint.lint_package(d)
-            self.assertNotIn("E005", [f.code for f in found])
+            self.assertEqual(found, [])
+
+    def test_invalid_metadata_shape_reports_e011(self):
+        for info in ("[]", "null", '{"net.ia.presenter":false}', '{"net.ia.presenter":[]}'):
+            with self.subTest(info=info), tempfile.TemporaryDirectory() as tmp:
+                found, _ = ialint.lint_path(self._pkg(tmp, info=info))
+                self.assertEqual([f.code for f in found], ["E011"])
+
+    def test_directory_and_zip_agree_on_asset_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(self._pkg(tmp, text="/assets/ok.png\n\n/assets/not here.png\n"))
+            (folder / "assets" / "ok.png").write_bytes(b"png")
+            archive = Path(tmp, "packed.iapresenter")
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+                for file in folder.rglob("*"):
+                    z.write(file, file.relative_to(folder))
+            for path in (folder, archive):
+                with self.subTest(path=path):
+                    found, _ = ialint.lint_path(str(path))
+                    self.assertEqual([(f.line, f.code) for f in found], [(3, "E005")])
+
+    def test_zip_requires_package_files_at_its_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "nested.iapresenter")
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("deck/text.md", "# Deck")
+            found, _ = ialint.lint_path(str(path))
+            self.assertIn("E010", [f.code for f in found])
+
+    def test_bad_inputs_do_not_abort_a_batch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp, "broken.iapresenter")
+            bad.write_bytes(b"PK\x03\x04\xff")
+            folder = self._pkg(tmp)
+            Path(folder, "text.md").write_bytes(b"\xff")
+            last = Path(tmp, "last.md")
+            last.write_text("/assets/cover.png\n\n\t| a | b |\n", encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, ialint.__file__, bad, folder, last],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertNotIn("Traceback", result.stderr)
+            self.assertIn("[E001]", result.stdout)
+            self.assertIn("3 error(s)", result.stdout)
+
+
+class TestCommandLine(unittest.TestCase):
+    def test_strict_flag_and_invalid_option(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "slides.md")
+            path.write_text("## Overview\n", encoding="utf-8")
+            for args, expected in (([], 0), (["--strict"], 1), (["--strcit"], 2)):
+                with self.subTest(args=args):
+                    result = subprocess.run([sys.executable, ialint.__file__, *args, path],
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode, expected)
+
+    def test_bad_background_options_write_nothing(self):
+        cases = [
+            ["--palette"],
+            ["--palette", "ink", "--name", "../outside"],
+            ["--palette", "ink", "--size", "0x12"],
+            ["--from", "zzz123", "--to", "123456"],
+            ["--palette", "ink", "--from", "ffffff"],
+        ]
+        for args in cases:
+            with self.subTest(args=args), tempfile.TemporaryDirectory() as tmp:
+                target = Path(tmp, "assets")
+                result = subprocess.run(
+                    [sys.executable, os.path.join(_ROOT, "tools", "genbg.py"), target,
+                     "--size", "32x18", *args], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse(list(Path(tmp).rglob("*.png")))
+
+    def test_generated_background_reference_lints_as_printed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp, "demo.iapresenter")
+            folder.mkdir()
+            (folder / "info.json").write_text('{"net.ia.presenter":{"template":"basel"}}', encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, os.path.join(_ROOT, "tools", "genbg.py"), folder / "assets",
+                 "--palette", "ink", "--name", "opening scene", "--size", "32x18"],
+                check=True, capture_output=True, text=True)
+            reference = result.stdout.splitlines()[-1]
+            self.assertEqual(reference, "/assets/opening scene.png")
+            (folder / "text.md").write_text(reference + "\n", encoding="utf-8")
+            self.assertEqual(ialint.lint_path(str(folder))[0], [])
 
 
 if __name__ == "__main__":

@@ -1,16 +1,13 @@
 # Community Tips
 
-This directory is for community-contributed tips and best practices for iA Presenter.
-
-## How to Contribute
-
-See the main [README.md](../../README.md#-share-your-best-practices) for detailed instructions on sharing your tips.
+This directory holds a draft format for iA Presenter tips. The [repository
+overview](../../../README.md#important-limits) explains the current scope.
 
 ## Tips Format
 
 Each tip should be a markdown file following this structure:
 
-```markdown
+````markdown
 # Your Tip Title
 
 > **Use case:** Briefly describe when to use this tip
@@ -23,11 +20,11 @@ Explain what problem or challenge this tip addresses.
 
 Provide step-by-step explanation or example:
 
-\`\`\`markdown
+```markdown
 ## Example Slide
 
 	This content shows the technique
-\`\`\`
+```
 
 ## Why This Works
 
@@ -38,11 +35,7 @@ Explain why this approach is effective.
 - Variation 1
 - Variation 2
 - Common pitfalls to avoid
-```
-
-## Existing Community Tips
-
-*[Your tip will appear here once it's merged!]*
+````
 
 ---
 

@@ -7,6 +7,7 @@ These files are meant to be imported into iA Presenter, reviewed in presentation
 Each candidate is a real `.iapresenter` package directory:
 - `text.md` contains the deck Markdown
 - `info.json` contains iA Presenter metadata
+- `assets/` contains local media or a tracked `.gitkeep` to preserve the empty directory
 
 ## Included Candidates
 
@@ -28,16 +29,19 @@ style.
 shows what the corpus actually asks for:
 
 - full-bleed image slides that carry the turns (opening, mid-turn, before the ask)
-- images bundled in the package under `assets/`, referenced root-relative
-  (`/assets/cover.png`) — the only form that renders
+- four PNGs bundled under `assets/` and used across five slides. The opening pair
+  keeps the same background as the title gives way to the customer's question.
+- a flush-left `/assets/cover.png` content block with `background: true` and `alt:` below it
 - backgrounds generated with `tools/genbg.py`, so they are licence-clean and
   reproducible with no external assets
 - a heading stack and a big-type landing instead of another bullet list
-- exactly one small flush-left table, used where the grid genuinely is the message
+- a full-width table directly below its heading on slide 6. The baseline and
+  targets are fictional. Use your own figures before presenting.
 - a close that lands on a decision, with the questions slide *after* it
 
-A useful exercise: read `01` and `06` back to back. Same craft in the words;
-completely different experience in the room.
+Open the directory package in Presenter. The Helvetica theme uses white text
+on dark backgrounds. Check this in the Design inspector before exporting,
+especially after importing a ZIP.
 
 ## What To Review
 

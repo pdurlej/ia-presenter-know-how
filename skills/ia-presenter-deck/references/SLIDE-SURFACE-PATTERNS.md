@@ -91,15 +91,19 @@ Do not use when:
 
 ### 7. Image or Background Slide
 
-Use:
-- `![Alt text](/assets/photo.png)` flush-left, with the file bundled at
-  `<package>/assets/photo.png` — the leading `/` is mandatory, and a remote
-  `http(s)` URL renders nothing at all
-- an image ALONE in its own cell — that is the full-bleed move; it fills the slide
+Bundle `<package>/assets/photo.png`. For an image-only slide, use a flush-left
+`/assets/photo.png` line. To put a heading over it, use a content block.
 
-Do NOT write trailing `size:` / `background:` / `opacity:` / `filter:` lines.
-Those are in-app content-block settings, not plain Markdown, and may render as
-literal text on the slide. A generated deck must never depend on them.
+```markdown
+/assets/photo.png
+background: true
+alt: An empty support desk
+
+## Who owns the next reply?
+```
+
+Keep metadata next to the path. Review contrast in the chosen theme. A visible
+caption belongs in a `####` heading in the same cell as a foreground image.
 
 Good for:
 - the opener and the closer (use one at each)

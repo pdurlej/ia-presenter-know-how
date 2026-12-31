@@ -95,7 +95,8 @@ Use for a closing or turning-point slide. One short line on slide. The argument 
 
 ### Proof Table
 
-Use only when a table is the fastest way to show movement. Keep it tiny.
+Use a small table when the exact values matter. Put the first row immediately
+below its heading to keep the table in the same cell and use the full width.
 
 ### Sequence
 
@@ -103,6 +104,7 @@ Use when order matters. Prefer 3-4 steps, not 8.
 
 ### Full-Bleed Image
 
-An image alone in its own cell fills the slide. Use it for the opener, the closer,
-and each turn. `![Alt](/assets/x.png)`, flush-left, file bundled. Generate one with
-`tools/genbg.py` if no photo exists. This is the default surface, not a special case.
+For an image-only slide, use `/assets/x.png` on its own line, flush-left, with
+the file bundled. For text over an image, put `background: true` on the next
+line and leave a blank line before the heading. Generate a background with
+`tools/genbg.py` if no photo exists.

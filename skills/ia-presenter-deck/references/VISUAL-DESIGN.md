@@ -41,15 +41,17 @@ Only three levers move the visual needle. Use all three on purpose.
 A text-only iA deck reads like a document. A **full-bleed image** turns a slide
 into a stage. Make images the backbone, not a garnish.
 
-- **Bundle the file in the package and reference it root-relative:**
-  `![Alt text](/assets/photo.png)` with the file at `<package>/assets/photo.png`.
-- **A leading `/` is mandatory.** `photo.png` or `assets/photo.png` (no slash)
-  render as **literal text**. Remote `http(s)` URLs **do not render at all**.
-- An image alone in its own cell fills the slide. Alt text becomes a caption.
+- Bundle `<package>/assets/photo.png` and put `/assets/photo.png` on its own
+  flush-left line. Keep Presenter paths out of Markdown image wrappers.
+- An image alone can fill a slide. Use `background: true` immediately below
+  the path to place text over it. Verify the contrast in the final export.
+- Use `alt:` for an accessible description. For a visible caption, add a
+  `####` heading in the same cell as the image.
 - Interleave image slides with text slides to create rhythm (iA's version of a
   dark/light "sandwich").
 
-LLMs cannot pull photos from the web (no URL support), so there are two paths:
+Presenter supports online images, which need a connection. For offline use,
+choose one of these approaches.
 
 - **Generated backgrounds (LLM-autonomous):** generate abstract gradient/duotone
   PNGs and bundle them. See `tools/genbg.py`. This gives color, texture, and

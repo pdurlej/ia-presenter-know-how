@@ -8,42 +8,38 @@ This directory documents the path convention used by the examples. It now ships 
 
 ## Using images
 
-Images are **flush-left** (they are auto-visible — no TAB) and the path must be
-**root-relative, starting with `/`**, resolved against the package root:
+Copy `placeholder-16x9.svg` into your presentation’s own `assets/` directory.
+The repository-level folder is separate. Put the following in `text.md`.
 
 ```markdown
-## Slide with Image
-
-![Alt text](/assets/placeholder-16x9.svg)
+/assets/placeholder-16x9.svg
+size: contain
+alt: A placeholder for the pilot results chart
+#### Pilot results
 ```
 
-Both rules are verified live, and getting either wrong shows nothing:
+The first line is an iA Presenter content block. Leave it flush-left. Metadata
+belongs directly underneath. The `####` heading displays the caption.
+Use a blank line when you want a separate cell.
 
-- `photo.png` or `assets/photo.png` (no leading slash) render as **literal text**
-- a remote `http(s)` URL renders **nothing** — the file must be bundled
+For a background, put `background: true` below the path. Add the headline
+after a blank line. Preview the result in Presenter and check the exported
+slides for contrast.
 
-Supported formats in iA Presenter typically include:
-- `.jpg` / `.jpeg`
-- `.png`
-- `.webp`
-- `.gif`
-- `.svg`
+### Offline delivery
 
-### On image attributes
+- Bundle local files. When working in the app, drag files into the editor
+  or add them with Media Manager. Web images need a connection.
+- Keep the deck’s `assets/` directory even without images. Add
+  `assets/.gitkeep` to preserve an empty folder in Git.
+- Run `python3 tools/ialint.py path/to/deck.iapresenter` from the repository root.
+  Checking a standalone Markdown file skips the file-existence checks.
 
-iA Presenter can set `size` (cover/contain), `background`, `opacity`, `filter`,
-and `position` on an image — but those are **content-block / inspector**
-settings applied in the app, not plain-Markdown syntax. Do **not** write them as
-trailing `key: value` lines and expect them to take effect; a generated deck
-should not depend on them. For a full-bleed image, put the image alone in its
-own cell — it fills the slide on its own.
-
-## Local images and the Media Manager
-
-Local image files must be added through iA Presenter's **Media Manager** (drag-and-drop or copy-paste) so the app has permission to use them. A path that was never added to the Media Manager is the most common reason a local image silently fails to appear.
+See [iA’s image guide](https://ia.net/presenter/support/visuals/images) for
+supported formats, virtual folders and image options.
 
 ## Notes
 
-- Aside from the bundled placeholder, paths under `/assets/` in this repository are illustrative syntax examples.
+- [Candidate 06](../golden-candidates/06-image-first-reference.iapresenter/) includes four real PNG backgrounds.
 - Files like `/assets/landscape.jpg` are not shipped here unless explicitly added later.
 - iA Presenter also supports drag-and-drop, Unsplash integration, and embedded video links.

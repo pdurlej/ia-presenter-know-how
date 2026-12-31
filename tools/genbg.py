@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """genbg - generate abstract background images for iA Presenter decks.
 
-iA Presenter does not fetch remote image URLs, and an LLM has no photos of its
-own. But it CAN generate clean abstract gradient/duotone backgrounds and bundle
-them in the package — full-bleed colour and texture with zero external assets.
+Generate a local PNG that works offline. Run this with the assets directory
+inside your package and paste the last output line into text.md.
 Dependency-free (Python 3 stdlib only).
 
 Usage:
@@ -11,15 +10,17 @@ Usage:
     python3 tools/genbg.py deck.iapresenter/assets --palette indigo
 
     # custom two-colour diagonal gradient
-    python3 tools/genbg.py out/ --name cover --from 16223D --to 3A265C
+    python3 tools/genbg.py deck.iapresenter/assets --name cover --from 16223D --to 3A265C
 
     # list palettes
     python3 tools/genbg.py --list
 
-Reference it in the deck root-relative: ![Mood](/assets/<name>.png)
+Use a content block on its own line: /assets/<name>.png
 """
+import argparse
 import math
 import os
+import re
 import struct
 import sys
 import zlib
@@ -72,42 +73,48 @@ def _grad(c1, c2):
 
 
 def main(argv):
-    if "--list" in argv:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                     allow_abbrev=False)
+    parser.add_argument("outdir", nargs="?")
+    parser.add_argument("--list", action="store_true", help="show available palettes")
+    parser.add_argument("--palette", choices=sorted(PALETTES))
+    parser.add_argument("--from", dest="start", metavar="RRGGBB")
+    parser.add_argument("--to", dest="end", metavar="RRGGBB")
+    parser.add_argument("--name", help="filename stem inside the output directory")
+    parser.add_argument("--size", default="1600x900", metavar="WIDTHxHEIGHT")
+    args = parser.parse_args(argv)
+    if args.list:
         print("palettes:", ", ".join(sorted(PALETTES)))
         return 0
-    if "--help" in argv or "-h" in argv or not argv:
-        print(__doc__)
-        return 0 if ("--help" in argv or "-h" in argv) else 2
-
-    outdir = argv[0]
-    opts = argv[1:]
-
-    def opt(name, default=None):
-        return opts[opts.index(name) + 1] if name in opts else default
-
-    size = opt("--size", "1600x900")
-    w, h = (int(v) for v in size.lower().split("x"))
-    palette = opt("--palette")
-    if palette:
-        if palette not in PALETTES:
-            print(f"unknown palette '{palette}'; try --list", file=sys.stderr)
-            return 2
-        c1, c2 = (_hex(c) for c in PALETTES[palette])
-        name = opt("--name", palette)
+    if not args.outdir:
+        parser.error("provide a destination directory or use --list")
+    if args.palette:
+        if args.start is not None or args.end is not None:
+            parser.error("choose either --palette or a pair of custom colors")
+        colors = PALETTES[args.palette]
     else:
-        f_, t_ = opt("--from"), opt("--to")
-        if not (f_ and t_):
-            print("need --palette, or both --from and --to", file=sys.stderr)
-            return 2
-        c1, c2 = _hex(f_), _hex(t_)
-        name = opt("--name", "bg")
+        colors = (args.start, args.end)
+        if not all(re.fullmatch(r"[a-fA-F0-9]{6}", color or "") for color in colors):
+            parser.error("provide --palette or both --from and --to as six hex digits")
 
-    os.makedirs(outdir, exist_ok=True)
+    name = args.name if args.name is not None else (args.palette or "bg")
+    if not name.strip() or name in (".", "..") or re.search(r'[/\\"\x00-\x1f]', name):
+        parser.error("--name must be a filename stem without path separators or quotes")
+    if not re.fullmatch(r"[1-9][0-9]*[xX][1-9][0-9]*", args.size):
+        parser.error("--size needs positive dimensions, e.g. 1600x900")
+    w, h = map(int, args.size.lower().split("x"))
+    outdir = args.outdir
     path = os.path.join(outdir, f"{name}.png")
-    _png(path, w, h, _grad(c1, c2))
-    rel = "/" + os.path.basename(os.path.normpath(outdir)) + "/" + name + ".png"
+    try:
+        os.makedirs(outdir, exist_ok=True)
+        _png(path, w, h, _grad(*map(_hex, colors)))
+    except OSError as error:
+        parser.error(str(error))
     print(f"wrote {path}  ({w}x{h})")
-    print(f"reference it root-relative, e.g.  ![Mood]({rel})")
+    if os.path.basename(os.path.normpath(outdir)) != "assets":
+        print("Copy the PNG to the deck's assets/ directory first.")
+    print("Paste this line into text.md:")
+    print(f"/assets/{name}.png")
     return 0
 
 

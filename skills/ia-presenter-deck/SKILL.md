@@ -5,6 +5,10 @@ description: "Create, improve, or restructure iA Presenter decks as `.iapresente
 
 # iA Presenter Deck
 
+Resolve `references/` relative to this skill. Resolve all other paths and run
+the tools from the repository root. A standalone skill installation excludes
+the corpus and tools. If unavailable, state which checks you could perform.
+
 Use this skill when the task is to create a new iA Presenter deck, improve an existing `.iapresenter`, or generate several candidate directions before selecting one for deeper iteration.
 
 This skill is canonical in the repository. It is designed to work with the corpus in the same checkout, especially:
@@ -34,7 +38,7 @@ Tooling in the repo:
 ## Output Contract
 
 Default output:
-- one `.iapresenter` package directory with at least `text.md` and `info.json`
+- one `.iapresenter` package directory with `text.md`, `info.json` and `assets/`. Always create the directory, even for text-only decks. In Git, preserve it with `assets/.gitkeep`.
 - short assumptions summary in the assistant response
 - short self-review summary in the assistant response
 
@@ -60,7 +64,7 @@ Do not promise or default to:
 7. Use full assertion-style headings only when precision matters more than punch.
 8. End with a real action, decision, or landing line. Do not end on generic `Thank you` or `Questions`.
 9. Art-direct every deck: pick a theme in `info.json` to fit the room (never default to the minimal white theme), and make images the backbone — open/close on a full-bleed image and use them at the turns. See `references/VISUAL-DESIGN.md` and `references/THEMES.md`.
-10. Images must be flush-left, root-relative (`/assets/x.png`), and bundled in the package. No leading slash or a remote URL renders nothing. Generate backgrounds with `tools/genbg.py` when no photos are available.
+10. Bundle local media and put `/assets/x.png` on its own flush-left line. A Markdown image wrapper around this path can leave the slide blank. Put `alt:` or `background: true` directly below it. Use a same-cell `####` heading for an audience caption. Generate backgrounds with `tools/genbg.py` when no photos are available.
 11. Aim for an editorial look, not a decorated one. Do not try to match PowerPoint's visual variety — iA's win is a talk-first deck a person can present without shame, fast. If the user needs a dazzling standalone artifact with no speaker, say so and point them to PowerPoint.
 
 ## Candidate Mode
@@ -90,7 +94,7 @@ Rules:
 ## Self-Review
 
 Before delivery:
-1. run `python3 tools/ialint.py <package>.iapresenter` and fix every ERROR (and ideally the warnings) — these are render-breaking mistakes the linter catches deterministically
+1. run `python3 tools/ialint.py <package>.iapresenter` on the entire package and fix all errors. Open it in Presenter when available. Check image slides, table size and contrast in a slide-only export. If you could only lint it, say so.
 2. score the deck using `references/RUBRIC.md`
 3. identify the weakest 3 slides or patterns
 4. refine once before presenting the result

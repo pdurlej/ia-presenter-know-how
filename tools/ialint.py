@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """ialint - a linter for iA Presenter decks.
 
-Checks an .iapresenter package (or a bare text.md / .md file) for mistakes that
-either render incorrectly in iA Presenter or weaken the deck. Every rule is
-grounded in live testing on iA Presenter, not guesswork.
+Checks a directory or ZIP .iapresenter package (or a bare .md file) for
+rendering problems, offline portability and presentation quality.
 
 Usage:
     python3 tools/ialint.py DECK.iapresenter [MORE ...]
@@ -24,37 +23,49 @@ Put the comment anywhere in the file; it is an HTML comment, so it stays
 invisible in rendered Markdown and in iA Presenter.
 
 Rule reference:
-  ERRORS (deck renders wrong)
+  ERRORS (rendering or offline portability)
     E001  table row is TAB-indented  -> renders as a code block, not a grid
     E002  fenced code block is TAB-indented -> the fence breaks
-    E003  image path is not root-relative (missing leading "/") -> won't render
-    E004  image uses a remote http(s) URL -> iA Presenter won't fetch it
-    E005  image path "/assets/..." has no matching file in the package
+    E003  local media does not use a package or theme content block
+    E004  remote media needs a network connection
+    E005  media path "/assets/..." has no matching file in the package
+    E006  Markdown image wraps a Presenter path -> use the path on its own line
   WARNINGS (renders, but weaker)
-    W101  image has empty alt text -> may render as literal text; add alt/caption
+    W101  Markdown image has empty alt text
     W102  image line is TAB-indented -> keep images flush-left
     W103  line indented with spaces -> use a real TAB for slide content
     W104  deck ends on "Thank you" / "Questions" -> close on an action instead
     W105  generic slide title (Overview, Agenda, Conclusion ...) -> make it assert
     W106  more than 6 list items in one block -> too many bullets
   PACKAGE
-    E010  package is missing text.md
-    E011  info.json is missing or not valid JSON
+    E010  text.md is missing or unreadable
+    E011  info.json is missing, unreadable or malformed
+    E012  unreadable input or invalid .iapresenter archive
+    E013  directory package lacks the assets/ folder required on macOS
     W110  info.json has no template / preset
 """
 from __future__ import annotations
+
+import argparse
 import json
 import os
+from pathlib import Path
 import re
 import sys
+from urllib.parse import unquote
+import zipfile
+import zlib
 
-IMG_RE = re.compile(r'!\[(?P<alt>[^\]]*)\]\((?P<path>[^)\s]+)(?:\s+"[^"]*")?\)')
+IMG_RE = re.compile(
+    r'!\[(?P<alt>[^\]]*)\]\((?P<path>(?:[^()"\n]|\([^()\n]*\))+?)(?:\s+"[^"]*")?\)')
+MEDIA_EXT = r'\.(?:a?png|jpe?g|gif|webp|svg|tiff?|pdf|mov|mp4)'
 BARE_IMG_RE = re.compile(
-    r'^(?P<lead>[ \t]*)(?P<path>/?[\w./-]+\.(?:png|jpe?g|gif|webp|svg|mov|mp4))'
-    r'(?:\s+"[^"]*")?\s*$', re.IGNORECASE)
+    rf'^[ \t]*(?P<path>(?:/(?:assets|Theme)/[^"\n]+|[\w./%-]+){MEDIA_EXT}'
+    rf'|https?://[^\s"]+{MEDIA_EXT}(?:[?#][^\s"]*)?)(?:\s+"[^"]*")?\s*$', re.IGNORECASE)
 TABLE_TAB_RE = re.compile(r'^\t+[ \t]*\|.*\|')
 CODE_TAB_RE = re.compile(r'^\t+[ \t]*(```|~~~)')
-FENCE_RE = re.compile(r'^(```|~~~)')
+FENCE_RE = re.compile(r'^(`{3,}|~{3,})')
+INLINE_CODE_RE = re.compile(r'(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)')
 HEADING_RE = re.compile(r'^(#{1,6})\s+(?P<text>.+?)\s*$')
 LIST_RE = re.compile(r'^\t+[ \t]*([-*+]|\d+\.)\s+\S')
 SPACE_INDENT_RE = re.compile(r'^ {1,}\S')
@@ -94,41 +105,44 @@ def lint_text(md: str, bundled: set[str] | None = None) -> list[Finding]:
     skip the bundled-file existence check (E005)."""
     out: list[Finding] = []
     lines = md.split("\n")
-    in_fence = False
+    fence = None
     list_run = 0
     list_run_start = 0
     last_visible = None  # (lineno, text) of last heading or tabbed line
 
-    # Pre-pass: collect ialint-disable directives.
+    # Apply suppressions after scanning so a file directive can appear anywhere.
     file_disabled: set[str] = set()
     line_disabled: dict[int, set[str]] = {}
-    for i, raw in enumerate(lines, start=1):
-        m = DISABLE_NEXT_RE.search(raw)
-        if m:
-            line_disabled[i + 1] = _codes(m.group(1))
-            continue
-        m = DISABLE_FILE_RE.search(raw)
-        if m:
-            file_disabled |= _codes(m.group(1))
 
-    def flush_list(end_line):
-        nonlocal list_run, list_run_start
+    def flush_list():
+        nonlocal list_run
         if list_run > 6:
             out.append(Finding(list_run_start, "W106", LEVEL_WARN,
                                f"{list_run} list items in one block; keep it to ~6 or fewer"))
         list_run = 0
 
     for i, raw in enumerate(lines, start=1):
-        # fenced code block tracking (flush-left fences toggle; tabbed fence is E002)
+        # A shorter or different marker inside a code sample is still code.
+        marker = FENCE_RE.match(raw)
+        if fence:
+            if marker and marker[0].startswith(fence) and not raw[marker.end():].strip():
+                fence = None
+            continue
+        if marker:
+            flush_list()
+            fence = marker[0]
+            continue
+        if raw.startswith("//"):
+            continue
+        prose = INLINE_CODE_RE.sub(" ", raw)
+        for m in DISABLE_FILE_RE.finditer(prose):
+            file_disabled |= _codes(m.group(1))
+        for m in DISABLE_NEXT_RE.finditer(prose):
+            line_disabled.setdefault(i + 1, set()).update(_codes(m.group(1)))
+
         if CODE_TAB_RE.match(raw):
             out.append(Finding(i, "E002", LEVEL_ERROR,
                                "fenced code block is TAB-indented; keep it flush-left or the fence breaks"))
-        if FENCE_RE.match(raw):
-            in_fence = not in_fence
-            continue
-        if in_fence:
-            continue
-
         stripped = raw.strip()
 
         # list-run tracking
@@ -139,7 +153,7 @@ def lint_text(md: str, bundled: set[str] | None = None) -> list[Finding]:
         elif stripped == "":
             pass  # blank lines don't break a list run for our purposes
         else:
-            flush_list(i)
+            flush_list()
 
         # E001 tab-indented table
         if TABLE_TAB_RE.match(raw):
@@ -147,22 +161,21 @@ def lint_text(md: str, bundled: set[str] | None = None) -> list[Finding]:
                                "table row is TAB-indented; iA renders it as code, not a grid (keep tables flush-left)"))
 
         # images via markdown ![alt](path)
-        for m in IMG_RE.finditer(raw):
-            path = m.group("path")
-            alt = m.group("alt")
-            _check_image_path(out, i, path, bundled)
-            if alt.strip() == "":
+        for m in IMG_RE.finditer(prose):
+            path = unquote(m.group("path").strip())
+            _check_image_path(out, i, path, bundled, markdown=True)
+            if not m.group("alt").strip():
                 out.append(Finding(i, "W101", LEVEL_WARN,
-                                   "image has empty alt text; add alt (it also shows as the caption)"))
+                                   "image has empty alt text; describe meaningful images with alt:"))
             if raw.startswith("\t"):
                 out.append(Finding(i, "W102", LEVEL_WARN,
                                    "image line is TAB-indented; keep images flush-left"))
 
         # bare content-block image line (path on its own line)
         bm = BARE_IMG_RE.match(raw)
-        if bm and not IMG_RE.search(raw) and not stripped.startswith(("|", ">", "-", "*")):
+        if bm and not stripped.startswith(("-", "*")):
             path = bm.group("path")
-            if bm.group("lead").startswith("\t"):
+            if raw.startswith("\t"):
                 out.append(Finding(i, "W102", LEVEL_WARN,
                                    "image line is TAB-indented; keep images flush-left"))
             _check_image_path(out, i, path, bundled)
@@ -183,7 +196,7 @@ def lint_text(md: str, bundled: set[str] | None = None) -> list[Finding]:
         elif raw.startswith("\t") and stripped:
             last_visible = (i, stripped)
 
-    flush_list(len(lines))
+    flush_list()
 
     # W104 weak closing
     if last_visible and CLOSING_RE.search(last_visible[1]):
@@ -199,19 +212,22 @@ def lint_text(md: str, bundled: set[str] | None = None) -> list[Finding]:
     return [f for f in out if not suppressed(f)]
 
 
-def _check_image_path(out, line, path, bundled):
+def _check_image_path(out, line, path, bundled, *, markdown=False):
     low = path.lower()
     if low.startswith(("http://", "https://")):
         out.append(Finding(line, "E004", LEVEL_ERROR,
-                           "image uses a remote URL; iA Presenter won't fetch it - bundle the file and use /assets/..."))
+                           "remote media requires a connection; bundle it under /assets/ for offline use"))
         return
-    if not path.startswith("/"):
+    if not path.startswith(("/assets/", "/Theme/")):
         out.append(Finding(line, "E003", LEVEL_ERROR,
-                           f'image path "{path}" is not root-relative; use a leading slash, e.g. /assets/{os.path.basename(path)}'))
+                           f'for offline media, put /assets/{os.path.basename(path)} on its own line'))
         return
-    if bundled is not None and path not in bundled:
+    if markdown:
+        out.append(Finding(line, "E006", LEVEL_ERROR,
+                           f'put {path} on its own line without ![](...); use alt: on the next line'))
+    if path.startswith("/assets/") and bundled is not None and path not in bundled:
         out.append(Finding(line, "E005", LEVEL_ERROR,
-                           f'image "{path}" is not bundled in the package'))
+                           f'media "{path}" is not bundled in the package'))
 
 
 def collect_bundled(pkg_dir: str) -> set[str]:
@@ -224,48 +240,72 @@ def collect_bundled(pkg_dir: str) -> set[str]:
     return found
 
 
-def lint_package(path: str) -> tuple[list[Finding], str]:
-    """Lint a .iapresenter package directory. Returns (findings, label)."""
+def _lint_package_files(path, bundled, read):
+    """Apply identical checks to a directory and an archive without extracting media."""
     out: list[Finding] = []
     text_md = os.path.join(path, "text.md")
-    info_json = os.path.join(path, "info.json")
-    if not os.path.isfile(text_md):
+    if "/text.md" not in bundled:
         out.append(Finding(0, "E010", LEVEL_ERROR, "package is missing text.md"))
         return out, path
-    if not os.path.isfile(info_json):
+    if "/info.json" not in bundled:
         out.append(Finding(0, "E011", LEVEL_ERROR, "package is missing info.json"))
     else:
         try:
-            with open(info_json, encoding="utf-8") as f:
-                info = json.load(f)
+            info = json.loads(read("info.json").decode("utf-8-sig"))
+            if not isinstance(info, dict):
+                raise ValueError("expected a JSON object")
             block = info.get("net.ia.presenter", {})
+            if not isinstance(block, dict):
+                raise ValueError("net.ia.presenter must be an object")
             if not block.get("template") and not block.get("preset"):
                 out.append(Finding(0, "W110", LEVEL_WARN,
                                    "info.json has no template/preset; the deck falls back to the default theme"))
-        except (json.JSONDecodeError, OSError) as e:
-            out.append(Finding(0, "E011", LEVEL_ERROR, f"info.json is not valid JSON: {e}"))
-    bundled = collect_bundled(path)
-    with open(text_md, encoding="utf-8") as f:
-        out.extend(lint_text(f.read(), bundled=bundled))
+        except (ValueError, OSError) as e:
+            out.append(Finding(0, "E011", LEVEL_ERROR, f"invalid info.json: {e}"))
+    try:
+        body = read("text.md").decode("utf-8-sig")
+    except (OSError, UnicodeError) as e:
+        out.append(Finding(0, "E010", LEVEL_ERROR, f"cannot read text.md: {e}"))
+        return out, path
+    out.extend(lint_text(body, bundled=bundled))
     return out, text_md
 
 
-def lint_path(path: str) -> tuple[list[Finding], str]:
+def lint_package(path: str) -> tuple[list[Finding], str]:
+    """Lint a .iapresenter directory or a ZIP with text.md and info.json at its root."""
     if os.path.isdir(path):
+        findings, label = _lint_package_files(
+            path, collect_bundled(path), lambda name: Path(path, name).read_bytes())
+        if not Path(path, "assets").is_dir():
+            findings.append(Finding(0, "E013", LEVEL_ERROR,
+                                    "create an assets/ directory even for a text-only deck on macOS"))
+        return findings, label
+    try:
+        with zipfile.ZipFile(path) as archive:
+            bundled = {"/" + item.filename for item in archive.infolist() if not item.is_dir()}
+            return _lint_package_files(path, bundled, archive.read)
+    except (OSError, zipfile.BadZipFile, RuntimeError, EOFError, ValueError, zlib.error) as e:
+        return [Finding(0, "E012", LEVEL_ERROR, f"cannot read .iapresenter archive: {e}")], path
+
+
+def lint_path(path: str) -> tuple[list[Finding], str]:
+    if os.path.isdir(path) or Path(path).suffix.lower() == ".iapresenter":
         return lint_package(path)
-    with open(path, encoding="utf-8") as f:
-        return lint_text(f.read(), bundled=None), path
+    try:
+        return lint_text(Path(path).read_text(encoding="utf-8-sig")), path
+    except (OSError, UnicodeError) as e:
+        return [Finding(0, "E012", LEVEL_ERROR, f"cannot read Markdown: {e}")], path
 
 
 def main(argv):
-    args = [a for a in argv if not a.startswith("-")]
-    strict = "--strict" in argv
-    if "--help" in argv or "-h" in argv or not args:
-        print(__doc__)
-        return 0 if "--help" in argv or "-h" in argv else 2
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                     allow_abbrev=False)
+    parser.add_argument("--strict", action="store_true", help="fail on warnings as well as errors")
+    parser.add_argument("targets", nargs="+", metavar="DECK")
+    args = parser.parse_intermixed_args(argv)
 
     total_err = total_warn = 0
-    for target in args:
+    for target in args.targets:
         if not os.path.exists(target):
             print(f"{target}: not found", file=sys.stderr)
             total_err += 1
@@ -283,7 +323,7 @@ def main(argv):
         total_warn += warns
 
     print(f"\nialint: {total_err} error(s), {total_warn} warning(s)")
-    if total_err or (strict and total_warn):
+    if total_err or (args.strict and total_warn):
         return 1
     return 0
 
