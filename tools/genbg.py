@@ -105,6 +105,8 @@ def main(argv):
     w, h = map(int, args.size.lower().split("x"))
     outdir = args.outdir
     path = os.path.join(outdir, f"{name}.png")
+    if os.path.islink(path) or (os.path.lexists(path) and not os.path.isfile(path)):
+        parser.error("output must be a regular PNG file inside the destination directory")
     try:
         os.makedirs(outdir, exist_ok=True)
         _png(path, w, h, _grad(*map(_hex, colors)))

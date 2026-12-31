@@ -25,20 +25,21 @@ on warnings. Invalid CLI arguments exit with code `2`.
 | Code | Problem and fix |
 |------|-----------------|
 | E001 | TAB-indented table. Put the rows at the left margin. |
-| E002 | TAB-indented code fence. Put the fences at the left margin. |
+| E002 | TAB-indented or unclosed code fence. Use matching fences at the left margin. |
 | E003 | Local media uses a different path format. For repository decks, use a flush-left `/assets/…` content block. |
 | E004 | A remote image or video requires a connection. Bundle a local copy for offline use. |
 | E005 | No matching file in the package. Check the exact filename, including spaces and capitalization. |
 | E006 | A Markdown image wraps a Presenter path. Put the path on its own line and use `alt:` beneath it. |
 | E010 | Missing or unreadable `text.md`. Place a UTF-8 file at the package root. |
 | E011 | Missing or malformed `info.json`. Check the JSON object and its `net.ia.presenter` object. |
-| E012 | Unreadable Markdown or invalid `.iapresenter` archive. Check the format. |
+| E012 | Unreadable input or invalid archive. Keep one regular file per ZIP entry name. |
 | E013 | Missing `assets/` directory in an unpacked deck. Create it even for text-only slides. |
 
 E003 and E004 enforce this corpus's offline convention. Presenter also
 supports [other image syntaxes and network sources](https://ia.net/presenter/support/visuals/images).
 The linter cannot check the contents of an installed theme’s `/Theme/` folder,
-decode media or predict the final layout. Verify these in the app.
+decode media or predict the final layout. Verify these in the app. Copy actual
+files into the deck. Symbolic links and special files do not count as bundled media.
 
 **Warnings for editorial review**
 

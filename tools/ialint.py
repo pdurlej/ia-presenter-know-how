@@ -25,7 +25,7 @@ invisible in rendered Markdown and in iA Presenter.
 Rule reference:
   ERRORS (rendering or offline portability)
     E001  table row is TAB-indented  -> renders as a code block, not a grid
-    E002  fenced code block is TAB-indented -> the fence breaks
+    E002  code fence is TAB-indented or has no matching closing fence
     E003  local media does not use a package or theme content block
     E004  remote media needs a network connection
     E005  media path "/assets/..." has no matching file in the package
@@ -51,6 +51,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 from urllib.parse import unquote
 import zipfile
@@ -60,7 +61,7 @@ IMG_RE = re.compile(
     r'!\[(?P<alt>[^\]]*)\]\((?P<path>(?:[^()"\n]|\([^()\n]*\))+?)(?:\s+"[^"]*")?\)')
 MEDIA_EXT = r'\.(?:a?png|jpe?g|gif|webp|svg|tiff?|pdf|mov|mp4)'
 BARE_IMG_RE = re.compile(
-    rf'^[ \t]*(?P<path>(?:/(?:assets|Theme)/[^"\n]+|[\w./%-]+){MEDIA_EXT}'
+    rf'^[ \t]*(?P<path>(?:(?:/|\./)?(?:assets|Theme)/[^"\n]+|[\w./%-]+){MEDIA_EXT}'
     rf'|https?://[^\s"]+{MEDIA_EXT}(?:[?#][^\s"]*)?)(?:\s+"[^"]*")?\s*$', re.IGNORECASE)
 TABLE_TAB_RE = re.compile(r'^\t+[ \t]*\|.*\|')
 CODE_TAB_RE = re.compile(r'^\t+[ \t]*(```|~~~)')
@@ -69,7 +70,8 @@ INLINE_CODE_RE = re.compile(r'(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)')
 HEADING_RE = re.compile(r'^(#{1,6})\s+(?P<text>.+?)\s*$')
 LIST_RE = re.compile(r'^\t+[ \t]*([-*+]|\d+\.)\s+\S')
 SPACE_INDENT_RE = re.compile(r'^ {1,}\S')
-CLOSING_RE = re.compile(r'\b(thank you|thanks|questions\??|q\s*&\s*a)\b', re.IGNORECASE)
+CLOSING_RE = re.compile(
+    r'^(?:thank you\b|thanks\b|(?:any )?questions[?!. ]*$|q\s*&\s*a\b)', re.IGNORECASE)
 DISABLE_NEXT_RE = re.compile(r'<!--\s*ialint-disable-next-line(?:\s+([A-Za-z0-9,\s]+?))?\s*-->')
 DISABLE_FILE_RE = re.compile(r'<!--\s*ialint-disable(?!-next-line)(?:\s+([A-Za-z0-9,\s]+?))?\s*-->')
 GENERIC_TITLES = {
@@ -104,8 +106,9 @@ def lint_text(md: str, bundled: set[str] | None = None) -> list[Finding]:
     present in the package (root-relative, e.g. "/assets/x.png"); pass None to
     skip the bundled-file existence check (E005)."""
     out: list[Finding] = []
-    lines = md.split("\n")
+    lines = md.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     fence = None
+    fence_start = 0
     list_run = 0
     list_run_start = 0
     last_visible = None  # (lineno, text) of last heading or tabbed line
@@ -131,6 +134,7 @@ def lint_text(md: str, bundled: set[str] | None = None) -> list[Finding]:
         if marker:
             flush_list()
             fence = marker[0]
+            fence_start = i
             continue
         if raw.startswith("//"):
             continue
@@ -187,7 +191,9 @@ def lint_text(md: str, bundled: set[str] | None = None) -> list[Finding]:
 
         # headings: generic-title check + track last visible
         hm = HEADING_RE.match(raw)
-        if hm:
+        if raw.rstrip() == "---":
+            last_visible = None
+        elif hm:
             text = hm.group("text")
             last_visible = (i, text)
             if text.strip().lower().rstrip("?.!") in GENERIC_TITLES:
@@ -197,6 +203,9 @@ def lint_text(md: str, bundled: set[str] | None = None) -> list[Finding]:
             last_visible = (i, stripped)
 
     flush_list()
+    if fence:
+        out.append(Finding(fence_start, "E002", LEVEL_ERROR,
+                           f"unclosed code fence; add a matching {fence} at the left margin"))
 
     # W104 weak closing
     if last_visible and CLOSING_RE.search(last_visible[1]):
@@ -219,8 +228,11 @@ def _check_image_path(out, line, path, bundled, *, markdown=False):
                            "remote media requires a connection; bundle it under /assets/ for offline use"))
         return
     if not path.startswith(("/assets/", "/Theme/")):
+        relative = path[2:] if path.startswith("./") else path
+        example = ("/" + relative if relative.startswith(("assets/", "Theme/"))
+                   else "/assets/" + os.path.basename(path))
         out.append(Finding(line, "E003", LEVEL_ERROR,
-                           f'for offline media, put /assets/{os.path.basename(path)} on its own line'))
+                           f'for offline media, put {example} on its own line'))
         return
     if markdown:
         out.append(Finding(line, "E006", LEVEL_ERROR,
@@ -231,12 +243,28 @@ def _check_image_path(out, line, path, bundled, *, markdown=False):
 
 
 def collect_bundled(pkg_dir: str) -> set[str]:
-    """Return the set of root-relative file paths inside a package dir."""
+    """Only regular files travel with a deck. Never read a linked file or a pipe."""
     found = set()
     for root, _dirs, files in os.walk(pkg_dir):
         for f in files:
-            rel = os.path.relpath(os.path.join(root, f), pkg_dir)
-            found.add("/" + rel.replace(os.sep, "/"))
+            file = Path(root, f)
+            if not file.is_symlink() and file.is_file():
+                found.add("/" + file.relative_to(pkg_dir).as_posix())
+    return found
+
+
+def _archive_files(archive: zipfile.ZipFile) -> set[str]:
+    """Read the ZIP index without choosing between duplicate package members."""
+    found = set()
+    for item in archive.infolist():
+        if item.is_dir():
+            continue
+        path = "/" + item.filename
+        if path in found:
+            raise ValueError(f"duplicate archive entry: {item.filename}")
+        if item.create_system == 3 and stat.S_IFMT(item.external_attr >> 16) not in (0, stat.S_IFREG):
+            raise ValueError(f"expected a regular file: {item.filename}")
+        found.add(path)
     return found
 
 
@@ -276,14 +304,16 @@ def lint_package(path: str) -> tuple[list[Finding], str]:
     if os.path.isdir(path):
         findings, label = _lint_package_files(
             path, collect_bundled(path), lambda name: Path(path, name).read_bytes())
-        if not Path(path, "assets").is_dir():
+        assets = Path(path, "assets")
+        if assets.is_symlink() or not assets.is_dir():
             findings.append(Finding(0, "E013", LEVEL_ERROR,
                                     "create an assets/ directory even for a text-only deck on macOS"))
         return findings, label
+    if not os.path.isfile(path):
+        return [Finding(0, "E012", LEVEL_ERROR, "expected a package folder or ZIP file")], path
     try:
         with zipfile.ZipFile(path) as archive:
-            bundled = {"/" + item.filename for item in archive.infolist() if not item.is_dir()}
-            return _lint_package_files(path, bundled, archive.read)
+            return _lint_package_files(path, _archive_files(archive), archive.read)
     except (OSError, zipfile.BadZipFile, RuntimeError, EOFError, ValueError, zlib.error) as e:
         return [Finding(0, "E012", LEVEL_ERROR, f"cannot read .iapresenter archive: {e}")], path
 
@@ -291,6 +321,8 @@ def lint_package(path: str) -> tuple[list[Finding], str]:
 def lint_path(path: str) -> tuple[list[Finding], str]:
     if os.path.isdir(path) or Path(path).suffix.lower() == ".iapresenter":
         return lint_package(path)
+    if not os.path.isfile(path):
+        return [Finding(0, "E012", LEVEL_ERROR, "expected a Markdown file")], path
     try:
         return lint_text(Path(path).read_text(encoding="utf-8-sig")), path
     except (OSError, UnicodeError) as e:

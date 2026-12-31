@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
 import zipfile
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -84,6 +85,9 @@ class TestRenderBreakingRules(unittest.TestCase):
     def test_content_block_bare_path_is_checked_too(self):
         self.assertIn("E003", codes('photo.png "A caption"\n'))
         self.assertNotIn("E003", codes('/assets/photo.png "A caption"\n'))
+        self.assertEqual(codes("assets/team photo.png"), ["E003"])
+        self.assertEqual(codes("./assets/Próba 1 (final).PNG"), ["E003"])
+        self.assertEqual(codes("Please review assets/team photo.png"), [])
 
 
 class TestQualityWarnings(unittest.TestCase):
@@ -102,6 +106,9 @@ class TestQualityWarnings(unittest.TestCase):
     def test_thank_you_close_warns(self):
         self.assertIn("W104", codes("## Start\n\n---\n\n## Thank You\n"))
         self.assertNotIn("W104", codes("## Start\n\n---\n\n# Cancel one meeting this week.\n"))
+        self.assertIn("W104", codes("## Any questions?\n"))
+        self.assertNotIn("W104", codes("## Ask questions before you approve a pilot.\n"))
+        self.assertNotIn("W104", codes("## Questions?\n\n---\n\n/assets/final.png\n"))
 
     def test_generic_title_warns(self):
         self.assertIn("W105", codes("## Overview\n"))
@@ -116,6 +123,12 @@ class TestQualityWarnings(unittest.TestCase):
 
 
 class TestFencedContentIsIgnored(unittest.TestCase):
+    def test_broken_closer_does_not_silently_hide_the_rest_of_a_deck(self):
+        for close in ("", "\t```", "~~~"):
+            with self.subTest(close=close):
+                md = f"# Title\n\n```python\nx = 1\n{close}\n\n---\n\n/assets/missing.png"
+                self.assertIn("E002", codes(md, set()))
+
     def test_examples_cannot_disable_other_slides(self):
         md = ("````markdown\n<!-- ialint-disable -->\n```\n"
               "![Alt](/assets/inside.png)\n\t```\n~~~\n````\n"
@@ -206,6 +219,64 @@ class TestPackageLinting(unittest.TestCase):
                 found, _ = ialint.lint_path(self._pkg(tmp, info=info))
                 self.assertEqual([f.code for f in found], ["E011"])
 
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "requires POSIX named pipes")
+    def test_package_never_reads_special_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(self._pkg(tmp))
+            (folder / "text.md").unlink()
+            os.mkfifo(folder / "text.md")
+            result = subprocess.run([sys.executable, ialint.__file__, folder], timeout=3,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("[E010]", result.stdout)
+
+    @unittest.skipUnless(os.name == "posix", "requires symbolic links")
+    def test_symlinks_are_not_bundled_media(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(self._pkg(tmp, text="/assets/photo.png"))
+            (folder / "assets" / "photo.png").symlink_to(Path(tmp, "elsewhere.png"))
+            self.assertEqual([f.code for f in ialint.lint_path(folder)[0]], ["E005"])
+            (folder / "assets").rename(folder / "original")
+            (folder / "assets").symlink_to(folder / "original", target_is_directory=True)
+            self.assertIn("E013", [f.code for f in ialint.lint_path(folder)[0]])
+
+    def test_duplicate_archive_entries_are_ambiguous(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "repeated.iapresenter")
+            with zipfile.ZipFile(path, "w") as archive, warnings.catch_warnings():
+                warnings.filterwarnings("ignore", "Duplicate name:", UserWarning)
+                archive.writestr("info.json", '{"net.ia.presenter":{"template":"basel"}}')
+                archive.writestr("text.md", "/assets/missing.png")
+                archive.writestr("text.md", "# Deck")
+            self.assertEqual([f.code for f in ialint.lint_path(path)[0]], ["E012"])
+
+    def test_zip_link_cannot_substitute_for_an_asset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "link.iapresenter")
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("info.json", '{"net.ia.presenter":{"template":"basel"}}')
+                archive.writestr("text.md", "/assets/bg.png")
+                link = zipfile.ZipInfo("assets/bg.png")
+                link.create_system = 3
+                link.external_attr = 0o120777 << 16
+                archive.writestr(link, "../bg.png")
+            self.assertEqual([f.code for f in ialint.lint_path(path)[0]], ["E012"])
+
+    def test_newlines_match_across_markdown_directory_and_zip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(self._pkg(tmp))
+            text = folder / "text.md"
+            packed = Path(tmp, "packed.iapresenter")
+            for newline in (b"\r", b"\n", b"\r\n"):
+                text.write_bytes(newline.join([b"# A deck", b"", b"\t|a|b|", b""]))
+                with zipfile.ZipFile(packed, "w") as archive:
+                    archive.write(text, "text.md")
+                    archive.write(folder / "info.json", "info.json")
+                for path in (text, folder, packed):
+                    with self.subTest(path=path, newline=newline):
+                        found, _ = ialint.lint_path(path)
+                        self.assertEqual([(f.line, f.code) for f in found], [(3, "E001")])
+
     def test_directory_and_zip_agree_on_asset_checks(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(self._pkg(tmp, text="/assets/ok.png\n\n/assets/not here.png\n"))
@@ -245,6 +316,20 @@ class TestPackageLinting(unittest.TestCase):
 
 
 class TestCommandLine(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "requires symbolic links")
+    def test_generator_leaves_external_file_untouched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp, "assets")
+            target.mkdir()
+            original = Path(tmp, "existing.png")
+            original.write_bytes(b"original")
+            (target / "ink.png").symlink_to(original)
+            result = subprocess.run(
+                [sys.executable, os.path.join(_ROOT, "tools", "genbg.py"), target,
+                 "--size", "32x18", "--palette", "ink"], capture_output=True, text=True)
+            self.assertEqual(original.read_bytes(), b"original")
+            self.assertEqual(result.returncode, 2)
+
     def test_strict_flag_and_invalid_option(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp, "slides.md")
