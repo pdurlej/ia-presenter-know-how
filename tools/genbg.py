@@ -103,7 +103,9 @@ def main(argv):
     if not re.fullmatch(r"[1-9][0-9]*[xX][1-9][0-9]*", args.size):
         parser.error("--size needs positive dimensions, e.g. 1600x900")
     w, h = map(int, args.size.lower().split("x"))
-    outdir = args.outdir
+    outdir = os.path.normpath(args.outdir)
+    if os.path.islink(outdir):
+        parser.error("use a real output directory instead of a symbolic link")
     path = os.path.join(outdir, f"{name}.png")
     if os.path.islink(path) or (os.path.lexists(path) and not os.path.isfile(path)):
         parser.error("output must be a regular PNG file inside the destination directory")
@@ -113,7 +115,7 @@ def main(argv):
     except OSError as error:
         parser.error(str(error))
     print(f"wrote {path}  ({w}x{h})")
-    if os.path.basename(os.path.normpath(outdir)) != "assets":
+    if os.path.basename(outdir) != "assets":
         print("Copy the PNG to the deck's assets/ directory first.")
     print("Paste this line into text.md:")
     print(f"/assets/{name}.png")

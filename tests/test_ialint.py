@@ -318,17 +318,23 @@ class TestPackageLinting(unittest.TestCase):
 class TestCommandLine(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix", "requires symbolic links")
     def test_generator_leaves_external_file_untouched(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp, "assets")
-            target.mkdir()
-            original = Path(tmp, "existing.png")
-            original.write_bytes(b"original")
-            (target / "ink.png").symlink_to(original)
-            result = subprocess.run(
-                [sys.executable, os.path.join(_ROOT, "tools", "genbg.py"), target,
-                 "--size", "32x18", "--palette", "ink"], capture_output=True, text=True)
-            self.assertEqual(original.read_bytes(), b"original")
-            self.assertEqual(result.returncode, 2)
+        for kind in ("file", "directory"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
+                target = Path(tmp, "deck.iapresenter", "assets")
+                target.parent.mkdir()
+                original = Path(tmp, "external", "ink.png")
+                original.parent.mkdir()
+                original.write_bytes(b"original")
+                if kind == "file":
+                    target.mkdir()
+                    (target / "ink.png").symlink_to(original)
+                else:
+                    target.symlink_to(original.parent, target_is_directory=True)
+                result = subprocess.run(
+                    [sys.executable, os.path.join(_ROOT, "tools", "genbg.py"), str(target) + "/",
+                     "--size", "32x18", "--palette", "ink"], capture_output=True, text=True)
+                self.assertEqual(original.read_bytes(), b"original")
+                self.assertEqual(result.returncode, 2)
 
     def test_strict_flag_and_invalid_option(self):
         with tempfile.TemporaryDirectory() as tmp:

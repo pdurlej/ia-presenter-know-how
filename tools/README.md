@@ -116,7 +116,9 @@ python3 tools/genbg.py --list
 
 For the first command, paste `/assets/indigo.png` on its own line. Use a simple
 filename stem for `--name`, two six-digit hex colors for a custom gradient and
-positive dimensions such as `--size 1920x1080`.
+positive dimensions such as `--size 1920x1080`. Use a real output directory.
+The generator rejects a symbolic link at the destination directory or PNG.
+Reusing a filename replaces the existing PNG.
 
 Palettes: `indigo`, `plum`, `ink`, `teal`, `ember`, `forest`, `slate`, `gold`.
 Dependency-free (stdlib only). See the [visual guide](../skills/ia-presenter-deck/references/VISUAL-DESIGN.md) for how to use
